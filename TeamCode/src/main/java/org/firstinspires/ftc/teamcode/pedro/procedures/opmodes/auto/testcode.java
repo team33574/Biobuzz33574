@@ -1,6 +1,5 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto;
 
-import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 
 import com.pedropathing.api.PoseFactory;
@@ -10,40 +9,52 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
-import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.util.ElapsedTime;
+
 import static com.pedropathing.ivy.Scheduler.schedule;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-import org.firstinspires.ftc.teamcode.pedro.procedures.Runmotorfortime;
-import org.firstinspires.ftc.teamcode.pedro.procedures.shooterfortimepf;
 
-@Autonomous(name = "pedroivytest3", group = "Autonomous")
-public class testcode2 extends LinearOpMode {
+@Autonomous(name = "pedroivytest", group = "Autonomous")
+public class testcode extends LinearOpMode {
 
     private Follower follower;
-    private DcMotorEx shooter1;
+    private DcMotor pollenshooter;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(57.3606, 129.5449, 90);
-    private final Pose shoot1 = poseFactory.of(71, 90, 90);
-    //private final Pose point2 = poseFactory.of(83.5465, 128.7468, 90);
+    private final Pose shoot1 = poseFactory.of(69.6162, 31.9027, 90);
+    private final Pose point2 = poseFactory.of(83.5465, 128.7468, 90);
 
 
-
+    // Autonomous routine
+/*
+    public static Command runfortime(DcMotor motor, double targetpower, double durationSeconds){
+        ElapsedTime timer = new ElapsedTime();;
+        return Command.build()
+                .setStart(() -> {
+                    timer.reset();
+                    motor.setPower(targetpower);
+                })
+                .setExecute(() -> {
+                    motor.setPower(targetpower);
+                })
+                .setDone(() -> {
+                    return timer.seconds() >= durationSeconds;
+                })
+                .setEnd(endCondition -> motor.setPower(0))
+                .requiring(motor);
+    }*/
     public Command autoRoutine() {
         return sequential(
                 follow(follower, shoot1()),
-                new shooterfortimepf(shooter1, 1600,3),
+
+                //new Runmotorfortime(pollenshooter,0.8,3),
                 follow(follower, path2())
         );
     }
@@ -51,11 +62,8 @@ public class testcode2 extends LinearOpMode {
     public void runOpMode() {
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
-        shooter1 = hardwareMap.get(DcMotorEx.class, "s1");
-        shooter1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
-        shooter1.setDirection(DcMotorSimple.Direction.FORWARD);
-
+        pollenshooter = hardwareMap.get(DcMotor.class, "ps");
+        pollenshooter.setDirection(DcMotor.Direction.REVERSE);
         follower.setPose(start);
 
         waitForStart();
