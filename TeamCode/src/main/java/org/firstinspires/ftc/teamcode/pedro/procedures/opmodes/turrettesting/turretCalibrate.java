@@ -12,7 +12,7 @@ public class turretCalibrate extends OpMode {
 
     @Override
     public void init() {
-        servo = hardwareMap.get(Servo.class, "turret1");
+        servo = hardwareMap.get(Servo.class, "turret2");
     }
 
     @Override
