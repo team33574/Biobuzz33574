@@ -8,32 +8,42 @@ import com.qualcomm.robotcore.util.Range;
 public class turretodo {
     // ---------- Shared ----------
     private static final double PWM_MIN_US = 500, PWM_MAX_US = 2500;
-    private static final double START_ANGLE_DEG = 90; // turret angle at Init
-    private static final double LIMIT_DEG = 170;       // each turret limited to -limit-deg and + limitdege
-    private static final double[] NECTAR_ANGLE = {   0,     90 };
-    private static final double[] NECTAR_POS   = { 0.940, 0.65 };
-    private static final double NECTAR_POS_MIN = 0.0, NECTAR_POS_MAX = 1.0;
-    // Pivot pos relative to the robot center, in inches (forward = +X, left = +Y).
-    private static final double NECTAR_OFFSET_X = 5, NECTAR_OFFSET_Y = 0;
+    private static final double START_ANGLE_DEG = 90; // turret angle at Init (90 = pointing left)
+
+    // Smoothness (tune these)
+    private static final double SMOOTH_TAU_SEC = 0.05;        // bigger = smoother but laggier
+    private static final double MAX_SPEED_DEG_PER_SEC = 700;  // speed limit; lower = gentler
+    private static final double GAP_HYSTERESIS_DEG = 8;       // stops flip-flopping when the target is in the gap
+
+    // ---------- Nectar turret ("turret1") ----------
+    // Turret angle (left = positive, increasing order) -> servo position.
+    private static final double[] NECTAR_ANGLE = {   0,     90,    270 };
+    private static final double[] NECTAR_POS   = { 0.938, 0.644,  0.068 };
+    private static final double NECTAR_POS_MIN = 0.06, NECTAR_POS_MAX = 1.0;
+    private static final double NECTAR_OFFSET_X = 0, NECTAR_OFFSET_Y = 0; // forward = +X, left = +Y, inches
+    private static final double NECTAR_CABLE_LIMIT_DEG = 180; // max twist from forward each way; lower it if the wire still wraps
 
     // ---------- Pollen turret ("turret2") ----------
     private static final double[] POLLEN_ANGLE = {  -90,     0,     90 };
-    private static final double[] POLLEN_POS   = { 0.800, 0.512,  0.230 };
+    private static final double[] POLLEN_POS   = { 0.800, 0.518,  0.230 };
     private static final double POLLEN_POS_MIN = 0.0, POLLEN_POS_MAX = 1.0;
-    private static final double POLLEN_OFFSET_X = -5, POLLEN_OFFSET_Y = 0; // MEASURE THESE
+    private static final double POLLEN_OFFSET_X = 0, POLLEN_OFFSET_Y = 0;
+    private static final double POLLEN_CABLE_LIMIT_DEG = 180; // set 90 to keep it on the front half only
 
     private static class Mount {
         private final ServoImplEx servo;
         private final double[] ang, pos;
         private final double posMin, posMax, offX, offY;
-        final double minDeg, maxDeg; // reachable window, limited to +/-LIMIT_DEG
-        double angleDeg = START_ANGLE_DEG;
+        final double minDeg, maxDeg; // reachable window: servo reach, limited by the cable limit
         double rawDeg = 0;
+        double desired = START_ANGLE_DEG;
+        double smooth = START_ANGLE_DEG;
+        double cmd = START_ANGLE_DEG;   // what we last sent
         double lastPos = -1;
         boolean outOfReach = false;
 
         Mount(ServoImplEx servo, double[] ang, double[] pos, double posMin, double posMax,
-              double offX, double offY) {
+              double offX, double offY, double cableLimitDeg) {
             this.servo = servo;
             this.ang = ang;
             this.pos = pos;
@@ -43,10 +53,10 @@ public class turretodo {
             this.offY = offY;
 
             double a = posToAngle(posMax), b = posToAngle(posMin);
-            minDeg = Math.max(-LIMIT_DEG, Math.min(a, b));
-            maxDeg = Math.min(LIMIT_DEG, Math.max(a, b));
+            minDeg = Math.max(-cableLimitDeg, Math.min(a, b));
+            maxDeg = Math.min(cableLimitDeg, Math.max(a, b));
 
-            write(START_ANGLE_DEG);
+            jumpTo(START_ANGLE_DEG);
         }
 
         double angleToPos(double a) {
@@ -63,21 +73,46 @@ public class turretodo {
             return ang[i] + slope * (p - pos[i]);
         }
 
-        /** Aim from this turret's own pivot (robot pose + rotated offset) at the target. */
-        void aim(double x, double y, double headingRad, double tx, double ty) {
+        /** Turn the wanted angle into one inside the window. If none fits, park on the nearest end. */
+        double fit(double raw) {
+            double d = wrapDeg(raw);
+            for (int k = -1; k <= 1; k++) {
+                double c = d + 360.0 * k;
+                if (c >= minDeg && c <= maxDeg) { outOfReach = false; return c; }
+            }
+            outOfReach = true;
+            double toMax = Math.abs(wrapDeg(d - maxDeg));
+            double toMin = Math.abs(wrapDeg(d - minDeg));
+            if (Math.abs(toMax - toMin) < GAP_HYSTERESIS_DEG) {
+                // near the middle of the gap: stay on whichever end we're already at
+                return (Math.abs(cmd - maxDeg) < Math.abs(cmd - minDeg)) ? maxDeg : minDeg;
+            }
+            return toMax < toMin ? maxDeg : minDeg;
+        }
+
+        void aim(double x, double y, double headingRad, double tx, double ty, double dt) {
             double px = x + offX * Math.cos(headingRad) - offY * Math.sin(headingRad);
             double py = y + offX * Math.sin(headingRad) + offY * Math.cos(headingRad);
 
-            double desired = Math.atan2(ty - py, tx - px);
-            rawDeg = Math.toDegrees(angleWrap(desired - headingRad)); // same formula as the auto-rotate code
+            double toTarget = Math.atan2(ty - py, tx - px);
+            rawDeg = Math.toDegrees(angleWrap(toTarget - headingRad)); // same formula as the auto-rotate code
+            desired = fit(rawDeg);
 
-            double clipped = Range.clip(rawDeg, minDeg, maxDeg);
-            outOfReach = Math.abs(clipped - rawDeg) > 1e-6;
-            write(clipped);
+            if (dt <= 0) { smooth = desired; cmd = desired; }
+            else {
+                smooth += (1 - Math.exp(-dt / SMOOTH_TAU_SEC)) * (desired - smooth);
+                double maxStep = MAX_SPEED_DEG_PER_SEC * dt;
+                cmd += Range.clip(smooth - cmd, -maxStep, maxStep);
+            }
+            write(cmd);
+        }
+
+        void jumpTo(double deg) {
+            desired = smooth = cmd = deg;
+            write(deg);
         }
 
         void write(double deg) {
-            angleDeg = deg;
             double p = Range.clip(angleToPos(deg), posMin, posMax);
             if (Math.abs(p - lastPos) < 0.0003) return;
             servo.setPosition(p);
@@ -87,6 +122,8 @@ public class turretodo {
 
     private final Mount nectar, pollen;
     private double targetX = 85, targetY = 58;
+    private double lastTime = 0;
+    private boolean hasTime = false;
 
     public turretodo(HardwareMap hw) {
         ServoImplEx s1 = hw.get(ServoImplEx.class, "turret1");
@@ -95,9 +132,9 @@ public class turretodo {
         s2.setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
 
         nectar = new Mount(s1, NECTAR_ANGLE, NECTAR_POS, NECTAR_POS_MIN, NECTAR_POS_MAX,
-                NECTAR_OFFSET_X, NECTAR_OFFSET_Y);
+                NECTAR_OFFSET_X, NECTAR_OFFSET_Y, NECTAR_CABLE_LIMIT_DEG);
         pollen = new Mount(s2, POLLEN_ANGLE, POLLEN_POS, POLLEN_POS_MIN, POLLEN_POS_MAX,
-                POLLEN_OFFSET_X, POLLEN_OFFSET_Y);
+                POLLEN_OFFSET_X, POLLEN_OFFSET_Y, POLLEN_CABLE_LIMIT_DEG);
     }
 
     /** Change the point both turrets face (inches). */
@@ -108,14 +145,19 @@ public class turretodo {
 
     /** Call every loop with the robot pose (x, y in inches, heading in radians). */
     public void update(double x, double y, double headingRad) {
-        nectar.aim(x, y, headingRad, targetX, targetY);
-        pollen.aim(x, y, headingRad, targetX, targetY);
+        double now = System.nanoTime() / 1e9;
+        double dt = hasTime ? Range.clip(now - lastTime, 0.0, 0.1) : 0;
+        lastTime = now;
+        hasTime = true;
+
+        nectar.aim(x, y, headingRad, targetX, targetY, dt);
+        pollen.aim(x, y, headingRad, targetX, targetY, dt);
     }
 
-    /** Fixed angle relative to the robot front (0 = forward, + = left), for both turrets. */
+    /** Fixed angle relative to the robot front (0 = forward, + = left), for both turrets. Jumps immediately. */
     public void setAngle(double deg) {
-        nectar.write(Range.clip(deg, nectar.minDeg, nectar.maxDeg));
-        pollen.write(Range.clip(deg, pollen.minDeg, pollen.maxDeg));
+        nectar.jumpTo(nectar.fit(deg));
+        pollen.jumpTo(pollen.fit(deg));
     }
 
     private static double angleWrap(double a) {
@@ -124,14 +166,20 @@ public class turretodo {
         return a;
     }
 
+    private static double wrapDeg(double a) {
+        while (a > 180)   a -= 360;
+        while (a <= -180) a += 360;
+        return a;
+    }
+
     public double getNectarWanted()      { return nectar.rawDeg; }
-    public double getNectarAngle()       { return nectar.angleDeg; }
+    public double getNectarAngle()       { return nectar.cmd; }
     public boolean isNectarOutOfReach()  { return nectar.outOfReach; }
     public double getNectarMin()         { return nectar.minDeg; }
     public double getNectarMax()         { return nectar.maxDeg; }
 
     public double getPollenWanted()      { return pollen.rawDeg; }
-    public double getPollenAngle()       { return pollen.angleDeg; }
+    public double getPollenAngle()       { return pollen.cmd; }
     public boolean isPollenOutOfReach()  { return pollen.outOfReach; }
     public double getPollenMin()         { return pollen.minDeg; }
     public double getPollenMax()         { return pollen.maxDeg; }
