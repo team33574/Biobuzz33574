@@ -15,8 +15,6 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.limelight.turretlimelight
 import org.firstinspires.ftc.teamcode.pedro.procedures.pedrocommands.shootandgatecommand;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.autov1paths;
 
-
-
 @TeleOp(name = "tele new post wolfpack new")
 public class teleop_postwolfpack extends OpMode {
     private Follower follower;

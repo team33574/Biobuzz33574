@@ -5,15 +5,21 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
-@TeleOp(name = "Turret1 Calibrate")
+@TeleOp(name = "Turret12 Calibrate")
 public class turretCalibrate extends OpMode {
     private Servo servo;
-    private double pos = 0.5;
+    private Servo servo2;
+
+    private double pos = 0;
+    private double pos2 = 0;
+
 
     @Override
     public void init() {
-        servo = hardwareMap.get(Servo.class, "turret1" );
+        servo = hardwareMap.get(Servo.class, "turret1");
+        servo2 = hardwareMap.get(Servo.class, "turret2");
     }
+
 
     @Override
     public void loop() {
@@ -28,8 +34,21 @@ public class turretCalibrate extends OpMode {
 
         servo.setPosition(pos);
 
+        if (gamepad2.dpadRightWasPressed())   pos += 0.002;
+        if (gamepad2.dpadLeftWasPressed())    pos -= 0.002;
+        if (gamepad2.rightBumperWasPressed()) pos += 0.02;
+        if (gamepad2.leftBumperWasPressed())  pos -= 0.02;
+        if (gamepad2.right_trigger_pressed) pos += 0.1;
+        if (gamepad2.left_trigger_pressed) pos += 0.1;
+
+        pos2 = Range.clip(pos2, 0.0, 1.0);
+
+        servo2.setPosition(pos2);
+
         telemetry.addLine("D-pad = fine (0.002), bumpers = coarse (0.02)");
         telemetry.addData("turret1 pos", "%.3f", pos);
+        telemetry.addData("turret2 pos", "%.3f", pos2);
+
         telemetry.update();
     }
 }

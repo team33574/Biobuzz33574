@@ -1,0 +1,184 @@
+package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop; // match your folder
+
+import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD;
+import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.REVERSE;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.follower.ManualDrive;
+import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
+
+@TeleOp(name = "New teleop (bots n tea)")
+public class teleopbotsnteaBLUE extends OpMode {
+    private Follower follower;
+    private turretodo turret;
+    private DcMotor intake;
+    private DcMotor transfer;
+    private DcMotorEx pollenshooter;
+    private DcMotorEx nectarshooter;
+    private Servo pollengate;
+
+    public double highVelocity = 1580;
+    public double highVelocity2 = 1700;
+    double curTargetVelocity = highVelocity;
+    double curTargetVelocity2 = highVelocity2;
+
+    double F = 11.1;
+    double P = 79.008;
+    double F2 = 13;
+    double P2 = 96;
+
+    private boolean gateOpen = false;
+    private static final double READY_TOL = 80;
+
+    // ---------- Pose ----------
+    private static final double START_HEADING_DEG = -90; // 0 = +X, 90 = +Y, counterclockwise positive
+    private final Pose startPose = new Pose(83, 130, Math.toRadians(START_HEADING_DEG));
+
+    // ---------- Hives (blue) ----------
+    private static final double HIVE1_X = 83, HIVE1_Y = 90; // tracked when y is above the split
+    private static final double HIVE2_X = 83, HIVE2_Y = 51; // tracked when y is below the split
+    private static final double SPLIT_Y = 72;
+    private static final double SWITCH_BAND = 2;            // switch to hive 2 below 70, back to hive 1 above 74
+    private boolean hive1 = true;
+
+    // ---------- Turret mode (gamepad2 B toggles tracking) ----------
+    private boolean tracking = false;
+    private double holdAngle = 90; // used while tracking is off; D-pad changes it
+
+    private void selectHive(double robotY) {
+        if (hive1 && robotY < SPLIT_Y - SWITCH_BAND) hive1 = false;
+        else if (!hive1 && robotY > SPLIT_Y + SWITCH_BAND) hive1 = true;
+        turret.setTarget(hive1 ? HIVE1_X : HIVE2_X, hive1 ? HIVE1_Y : HIVE2_Y);
+    }
+
+    @Override
+    public void init() {
+        follower = Constants.create(hardwareMap);
+        follower.setPose(startPose);
+        follower.update();
+
+        turret = new turretodo(hardwareMap);
+        hive1 = startPose.y() > SPLIT_Y;
+        selectHive(startPose.y());
+
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setDirection(REVERSE);
+
+        transfer = hardwareMap.get(DcMotor.class, "transfer");
+        transfer.setDirection(REVERSE);
+
+        pollenshooter = hardwareMap.get(DcMotorEx.class, "pollenshooter");
+        pollenshooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        pollenshooter.setDirection(FORWARD);
+
+        nectarshooter = hardwareMap.get(DcMotorEx.class, "nectarshooter");
+        nectarshooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        nectarshooter.setDirection(FORWARD);
+
+        pollenshooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(P, 0, 0, F));
+        nectarshooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(P2, 0, 0, F2));
+
+        pollengate = hardwareMap.get(Servo.class, "gate");
+
+        telemetry.setMsTransmissionInterval(100);
+    }
+
+    @Override
+    public void loop() {
+        follower.update();
+
+        ManualDrive.driveOrHold(
+                follower,
+                -gamepad1.left_stick_y,
+                gamepad1.left_stick_x,
+                gamepad1.right_stick_x
+        );
+
+        // reloc: hold A with the robot in the corner
+        if (gamepad1.a) {
+            follower.setPose(new Pose(7.5, 131, Math.toRadians(90)));
+        }
+
+        if (gamepad2.left_bumper) {
+            transfer.setPower(1.0);
+        } else {
+            transfer.setPower(0);
+        }
+
+        if (gamepad2.left_trigger_pressed) {
+            intake.setPower(1.0);
+        } else {
+            intake.setPower(0);
+        }
+
+        // ----- Shooter and gate -----
+        double curVelocity = pollenshooter.getVelocity();
+        double curVelocity2 = nectarshooter.getVelocity();
+
+        if (gamepad2.right_trigger_pressed) { // shoot
+            pollenshooter.setVelocity(curTargetVelocity);
+            nectarshooter.setVelocity(curTargetVelocity2);
+
+            // wait for target vel, then stay open while the trigger is pressed
+            if (Math.abs(curTargetVelocity - curVelocity) < READY_TOL
+                    && Math.abs(curTargetVelocity2 - curVelocity2) < READY_TOL) {
+                if (!gateOpen) gamepad2.rumble(300); // buzz once when it first opens
+                gateOpen = true;
+            }
+        } else {
+            pollenshooter.setVelocity(0);
+            nectarshooter.setVelocity(0);
+            gateOpen = false;
+        }
+
+        pollengate.setPosition(gateOpen ? 0.65 : 0);
+
+        // ----- Turrets: B toggles tracking; D-pad picks the angle while it's off -----
+        if (gamepad2.bWasPressed()) tracking = !tracking;
+
+        if (gamepad2.dpadRightWasPressed()) holdAngle = -90; // right
+        if (gamepad2.dpadUpWasPressed())    holdAngle = 0;   // forward
+        if (gamepad2.dpadLeftWasPressed())  holdAngle = 90;  // left
+
+        Pose p = follower.pose();
+        selectHive(p.y()); // hive 1 above y = 72, hive 2 below
+
+        if (tracking) turret.update(p.x(), p.y(), p.heading());
+        else          turret.hold(holdAngle);
+
+        // ----- Telemetry -----
+        telemetry.addData("Pose", "x=%.1f  y=%.1f  h=%.1f", p.x(), p.y(), Math.toDegrees(p.heading()));
+        telemetry.addData("Tracking hive", hive1 ? "1 (83, 90)" : "2 (83, 51)");
+        telemetry.addData("Dist to hive", "%.1f",
+                Math.hypot(turret.getTargetX() - p.x(), turret.getTargetY() - p.y()));
+
+        //turrets
+        telemetry.addLine("turrets");
+        telemetry.addData("mode (B toggles)", tracking ? "TRACKING" : "HOLD " + holdAngle);
+        telemetry.addData("Nectar wanted / angle", "%.1f / %.1f  (window %.0f to %.0f)  out=%b",
+                turret.getNectarWanted(), turret.getNectarAngle(),
+                turret.getNectarMin(), turret.getNectarMax(), turret.isNectarOutOfReach());
+        telemetry.addData("Pollen wanted / angle", "%.1f / %.1f  (window %.0f to %.0f)  out=%b",
+                turret.getPollenWanted(), turret.getPollenAngle(),
+                turret.getPollenMin(), turret.getPollenMax(), turret.isPollenOutOfReach());
+
+        //shooters
+        telemetry.addLine("shooters");
+        telemetry.addData("Gate open", gateOpen);
+        telemetry.addData("targ_vel pollen", curTargetVelocity);
+        telemetry.addData("cur_vel pollen", "%.1f", curVelocity);
+        telemetry.addData("targ_vel nectar", curTargetVelocity2);
+        telemetry.addData("cur_vel nectar", "%.1f", curVelocity2);
+    }
+}

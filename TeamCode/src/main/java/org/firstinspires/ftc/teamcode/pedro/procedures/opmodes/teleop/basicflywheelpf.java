@@ -31,8 +31,8 @@ public class basicflywheelpf extends OpMode {
 
     @Override
     public void init(){
-        shooter1 = hardwareMap.get(DcMotorEx.class, "s1");
-        shooter2 = hardwareMap.get(DcMotorEx.class, "s2");
+        shooter1 = hardwareMap.get(DcMotorEx.class, "pollenshooter");
+        shooter2 = hardwareMap.get(DcMotorEx.class, "nectarshooter");
         //shooter2 = hardwareMap.get(DcMotorEx.class,"s2");
 
         shooter1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
