@@ -16,7 +16,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
 
-@TeleOp(name = "New teleop (bots n tea)")
+@TeleOp(name = "FINAL TELEOP BLUE")
 public class teleopbotsnteaBLUE extends OpMode {
     private Follower follower;
     private turretodo turret;
@@ -26,18 +26,18 @@ public class teleopbotsnteaBLUE extends OpMode {
     private DcMotorEx nectarshooter;
     private Servo pollengate;
 
-    public double highVelocity = 1580;
+    public double highVelocity = 1480;
     public double highVelocity2 = 1700;
     double curTargetVelocity = highVelocity;
     double curTargetVelocity2 = highVelocity2;
 
-    double F = 11.1;
-    double P = 79.008;
+    double F = 13.4;
+    double P = 79;
     double F2 = 13;
     double P2 = 96;
 
     private boolean gateOpen = false;
-    private static final double READY_TOL = 80;
+    private static final double READY_TOL = 40;
 
     // ---------- Pose ----------
     private static final double START_HEADING_DEG = -90; // 0 = +X, 90 = +Y, counterclockwise positive
@@ -51,8 +51,8 @@ public class teleopbotsnteaBLUE extends OpMode {
     private boolean hive1 = true;
 
     // ---------- Turret mode (gamepad2 B toggles tracking) ----------
-    private boolean tracking = false;
-    private double holdAngle = 90; // used while tracking is off; D-pad changes it
+    private boolean tracking = true;   // starts tracking
+    private double holdAngle = 90;     // used while tracking is off; D-pad changes it
 
     private void selectHive(double robotY) {
         if (hive1 && robotY < SPLIT_Y - SWITCH_BAND) hive1 = false;
@@ -90,25 +90,43 @@ public class teleopbotsnteaBLUE extends OpMode {
                 new PIDFCoefficients(P2, 0, 0, F2));
 
         pollengate = hardwareMap.get(Servo.class, "gate");
+        pollengate.setPosition(1.0);
 
         telemetry.setMsTransmissionInterval(100);
     }
 
     @Override
-    public void loop() {
+    public void init_loop() {
+        // Keep the turrets at 90 (left) while waiting. They only start tracking after Start.
         follower.update();
+        Pose p = follower.pose();
+        selectHive(p.y());
+        turret.hold(90);
 
+        telemetry.addData("Pose", "x=%.1f  y=%.1f  h=%.1f", p.x(), p.y(), Math.toDegrees(p.heading()));
+        telemetry.addData("Turrets", "holding 90 until Start");
+    }
+
+    @Override
+    public void start() {
+        tracking = true; // tracking begins as soon as Start is pressed
+    }
+
+    @Override
+    public void loop() {
         ManualDrive.driveOrHold(
                 follower,
                 -gamepad1.left_stick_y,
                 gamepad1.left_stick_x,
-                gamepad1.right_stick_x
+                -gamepad1.right_stick_x
         );
 
-        // reloc: hold A with the robot in the corner
+        // reloc: hold A with the robot on the start pose
         if (gamepad1.a) {
-            follower.setPose(new Pose(7.5, 131, Math.toRadians(90)));
+            follower.setPose(startPose);
         }
+
+        follower.update(); // must run every loop
 
         if (gamepad2.left_bumper) {
             transfer.setPower(1.0);
@@ -131,8 +149,7 @@ public class teleopbotsnteaBLUE extends OpMode {
             nectarshooter.setVelocity(curTargetVelocity2);
 
             // wait for target vel, then stay open while the trigger is pressed
-            if (Math.abs(curTargetVelocity - curVelocity) < READY_TOL
-                    && Math.abs(curTargetVelocity2 - curVelocity2) < READY_TOL) {
+            if (Math.abs(curTargetVelocity - curVelocity) < READY_TOL) {
                 if (!gateOpen) gamepad2.rumble(300); // buzz once when it first opens
                 gateOpen = true;
             }
@@ -142,7 +159,7 @@ public class teleopbotsnteaBLUE extends OpMode {
             gateOpen = false;
         }
 
-        pollengate.setPosition(gateOpen ? 0.65 : 0);
+        pollengate.setPosition(gateOpen ? 0.3 : 0.06);
 
         // ----- Turrets: B toggles tracking; D-pad picks the angle while it's off -----
         if (gamepad2.bWasPressed()) tracking = !tracking;
@@ -164,7 +181,7 @@ public class teleopbotsnteaBLUE extends OpMode {
                 Math.hypot(turret.getTargetX() - p.x(), turret.getTargetY() - p.y()));
 
         //turrets
-        telemetry.addLine("turrets");
+        telemetry.addLine("turrets--------------------------");
         telemetry.addData("mode (B toggles)", tracking ? "TRACKING" : "HOLD " + holdAngle);
         telemetry.addData("Nectar wanted / angle", "%.1f / %.1f  (window %.0f to %.0f)  out=%b",
                 turret.getNectarWanted(), turret.getNectarAngle(),
@@ -174,7 +191,7 @@ public class teleopbotsnteaBLUE extends OpMode {
                 turret.getPollenMin(), turret.getPollenMax(), turret.isPollenOutOfReach());
 
         //shooters
-        telemetry.addLine("shooters");
+        telemetry.addLine("shooters------------------");
         telemetry.addData("Gate open", gateOpen);
         telemetry.addData("targ_vel pollen", curTargetVelocity);
         telemetry.addData("cur_vel pollen", "%.1f", curVelocity);

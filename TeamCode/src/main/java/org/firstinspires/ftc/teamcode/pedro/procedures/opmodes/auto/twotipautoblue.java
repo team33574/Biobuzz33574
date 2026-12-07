@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto;
+/*package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
@@ -132,4 +132,4 @@ public class twotipautoblue extends OpMode {
         intake.setPower(0);
         transfer.setPower(0);
     }
-}
+}*/

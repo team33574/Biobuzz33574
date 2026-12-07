@@ -5,26 +5,39 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 @TeleOp(name = "Turret Angle Test")
 public class turretAngleTest extends OpMode {
-    private turrettrackingpedro turret;
+    private turretodo turret;
+    private double angle = 90; // requested angle, starts at the Init position (left)
+
 
     @Override
     public void init() {
-        turret = new turrettrackingpedro(hardwareMap); // holds 90 deg (left) on Init
-        telemetry.addLine("A = 0 (forward), B = 90 (left), X = -90 (right), Y = 180 (back)");
+        turret = new turretodo(hardwareMap); // holds 90 deg (left) on Init
+        telemetry.setMsTransmissionInterval(100);
+        telemetry.addLine("A = 0 (forward), B = +90 (left), X = -90 (right), Y = 180 (back)");
+        telemetry.addLine("D-pad up = +45, D-pad down = -45, bumpers = nudge 1 deg");
         telemetry.update();
     }
 
     @Override
     public void loop() {
-        if (gamepad1.a) turret.setAngle(0);
-        if (gamepad1.b) turret.setAngle(90);
-        if (gamepad1.x) turret.setAngle(-90);
-        if (gamepad1.y) turret.setAngle(180);
+        if (gamepad1.aWasPressed()) angle = 0;
+        if (gamepad1.bWasPressed()) angle = 90;
+        if (gamepad1.xWasPressed()) angle = -90;
+        if (gamepad1.yWasPressed()) angle = 180;
+        if (gamepad1.dpadUpWasPressed())   angle = 45;
+        if (gamepad1.dpadDownWasPressed()) angle = -45;
+        if (gamepad1.rightBumperWasPressed()) angle += 1;
+        if (gamepad1.leftBumperWasPressed())  angle -= 1;
 
-        telemetry.addData("Commanded angle (deg)", "%.1f", turret.getAngle());
-        telemetry.addData("Reachable window", "%.0f to %.0f", turret.getMinDeg(), turret.getMaxDeg());
-        telemetry.addData("A/B/X/Y", "%b %b %b %b",
-                gamepad1.a, gamepad1.b, gamepad1.x, gamepad1.y);
+        turret.setAngle(angle); // both turrets get the same requested angle
+
+        telemetry.addData("Requested angle (deg)", "%.1f", angle);
+        telemetry.addData("Nectar", "angle %.1f  window %.0f to %.0f  out=%b  servo %.3f",
+                turret.getNectarAngle(), turret.getNectarMin(), turret.getNectarMax(),
+                turret.isNectarOutOfReach(), turret.getNectarServoPos());
+        telemetry.addData("Pollen", "angle %.1f  window %.0f to %.0f  out=%b  servo %.3f",
+                turret.getPollenAngle(), turret.getPollenMin(), turret.getPollenMax(),
+                turret.isPollenOutOfReach(), turret.getPollenServoPos());
         telemetry.update();
     }
 }

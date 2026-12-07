@@ -17,6 +17,7 @@ public class turretCalibrate extends OpMode {
     @Override
     public void init() {
         servo = hardwareMap.get(Servo.class, "turret1");
+
         servo2 = hardwareMap.get(Servo.class, "turret2");
     }
 
@@ -30,16 +31,16 @@ public class turretCalibrate extends OpMode {
         if (gamepad1.right_trigger_pressed) pos += 0.1;
         if (gamepad1.left_trigger_pressed) pos += 0.1;
 
-        pos = Range.clip(pos, 0.0, 1.0);
+        pos = Range.clip(pos, 0, 1.0);
 
         servo.setPosition(pos);
 
-        if (gamepad2.dpadRightWasPressed())   pos += 0.002;
-        if (gamepad2.dpadLeftWasPressed())    pos -= 0.002;
-        if (gamepad2.rightBumperWasPressed()) pos += 0.02;
-        if (gamepad2.leftBumperWasPressed())  pos -= 0.02;
-        if (gamepad2.right_trigger_pressed) pos += 0.1;
-        if (gamepad2.left_trigger_pressed) pos += 0.1;
+        if (gamepad2.dpadRightWasPressed())   pos2 += 0.002;
+        if (gamepad2.dpadLeftWasPressed())    pos2 -= 0.002;
+        if (gamepad2.rightBumperWasPressed()) pos2 += 0.02;
+        if (gamepad2.leftBumperWasPressed())  pos2 -= 0.02;
+        if (gamepad2.right_trigger_pressed) pos2 += 0.1;
+        if (gamepad2.left_trigger_pressed) pos2 += 0.1;
 
         pos2 = Range.clip(pos2, 0.0, 1.0);
 

@@ -21,14 +21,14 @@ public class turretodo {
     // Turret angle (left = positive, increasing order) -> servo position.
     // PLACEHOLDERS copied from pollen: remeasure these with the calibrate OpMode.
     private static final double[] NECTAR_ANGLE = {  -90,     0,     90 };
-    private static final double[] NECTAR_POS   = { 0.800, 0.518,  0.230 };
+    private static final double[] NECTAR_POS   = { 0.792, 0.546,  0.299 };
     private static final double NECTAR_POS_MIN = 0.0, NECTAR_POS_MAX = 1.0;
     private static final double NECTAR_OFFSET_X = 4.925551181, NECTAR_OFFSET_Y = 0; // forward = +X, left = +Y, inches
     private static final double NECTAR_CABLE_LIMIT_DEG = 90; // max twist from forward; use 90 to hold strictly to +/-90
 
     // ---------- Pollen turret ("turret2") ----------
     private static final double[] POLLEN_ANGLE = {  -90,     0,     90 };
-    private static final double[] POLLEN_POS   = { 0.800, 0.518,  0.230 };
+    private static final double[] POLLEN_POS   = { 0.832, 0.582,  0.320 };
     private static final double POLLEN_POS_MIN = 0.0, POLLEN_POS_MAX = 1.0;
     private static final double POLLEN_OFFSET_X = -4.759488189, POLLEN_OFFSET_Y = 0;
     private static final double POLLEN_CABLE_LIMIT_DEG = 90;
@@ -133,8 +133,8 @@ public class turretodo {
     private boolean hasTime = false;
 
     public turretodo(HardwareMap hw) {
-        ServoImplEx s1 = hw.get(ServoImplEx.class, "turret1");
-        ServoImplEx s2 = hw.get(ServoImplEx.class, "turret2");
+        ServoImplEx s2 = hw.get(ServoImplEx.class, "turret1");
+        ServoImplEx s1 = hw.get(ServoImplEx.class, "turret2");
         s1.setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
         s2.setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
 
@@ -145,7 +145,7 @@ public class turretodo {
     }
 
     /** Change the point both turrets face (inches). */
-    public void setTarget(double x, double y) {
+    public void setTarget(double x, double y) {//target pos
         targetX = x;
         targetY = y;
     }
@@ -159,17 +159,15 @@ public class turretodo {
         return dt;
     }
 
-    /** Tracking: call every loop with the robot pose (x, y in inches, heading in radians). */
-    public void update(double x, double y, double headingRad) {
+    public void update(double x, double y, double headingRad) {//tracking, call per loop
         double dt = tickDt();
         nectar.aim(x, y, headingRad, targetX, targetY, dt);
         pollen.aim(x, y, headingRad, targetX, targetY, dt);
     }
 
-    /** Not tracking: go to a set angle relative to the robot front (0 = forward, + = left). Call every loop instead of update(). */
-    public void hold(double deg) {
+    public void hold(double deg) {//hold a pos
         double dt = tickDt();
-        nectar.goTo(deg, dt);
+        //nectar.goTo(deg, dt);
         pollen.goTo(deg, dt);
     }
 
@@ -177,7 +175,7 @@ public class turretodo {
     public double getTargetY() { return targetY; }
 
     /** Fixed angle relative to the robot front (0 = forward, + = left), for both turrets. Jumps immediately. */
-    public void setAngle(double deg) {
+    public void setAngle(double deg) {//sets to a pos
         nectar.jumpTo(nectar.fit(deg));
         pollen.jumpTo(pollen.fit(deg));
     }
@@ -205,4 +203,6 @@ public class turretodo {
     public boolean isPollenOutOfReach()  { return pollen.outOfReach; }
     public double getPollenMin()         { return pollen.minDeg; }
     public double getPollenMax()         { return pollen.maxDeg; }
+    public double getNectarServoPos() { return nectar.lastPos; }
+    public double getPollenServoPos() { return pollen.lastPos; }
 }
