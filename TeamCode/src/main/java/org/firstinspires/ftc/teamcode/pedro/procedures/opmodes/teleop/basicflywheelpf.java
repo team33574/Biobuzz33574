@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
 
 @TeleOp
 public class basicflywheelpf extends OpMode {
@@ -15,7 +16,8 @@ public class basicflywheelpf extends OpMode {
     //public DcMotorEx shooter2;
     public double lowVelocity = 1300;
     public double highVelocity = 1480;
-    public double highVelocity2 = 1800;
+    public double highVelocity2 = 1500;
+    private Servo pollengate;
 
     double curTargetVelocity = highVelocity;
     double curTargetVelocity2 = highVelocity2;
@@ -23,12 +25,14 @@ public class basicflywheelpf extends OpMode {
     double[] stepSizes = {10.0, 1.0, 0.1, 0.001, 000.1};
     int stepIndex = 1;
 
-    double F = 13.4;
-    double P = 79;
+    double F = 0;//13.486;
+    double P = 0;//74.073;
     double F2 = 0;
     double P2 = 0;
     public DcMotor intake;
     public DcMotor transfer;
+    private boolean gateOpen = false;
+    private static final double READY_TOL = 40;
 
 
     @Override
@@ -58,7 +62,8 @@ public class basicflywheelpf extends OpMode {
 
         shooter1.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
         shooter2.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients1);
-
+        pollengate = hardwareMap.get(Servo.class, "gate");
+        pollengate.setPosition(1.0);
 
         telemetry.addLine("Init done");
 
@@ -68,13 +73,27 @@ public class basicflywheelpf extends OpMode {
     @Override
     public void loop(){
 
-        if (gamepad1.right_trigger_pressed){
-            intake.setPower(-1);
+        if (gamepad2.right_trigger_pressed){
+            //intake.setPower(-1);
             transfer.setPower(-1);
         } else{
-            intake.setPower(0);
+            //intake.setPower(0);
             transfer.setPower(0);
         }
+
+        if (gamepad1.left_trigger_pressed){
+            intake.setPower(-1);
+        }else{
+            intake.setPower(0);
+        }
+
+        if (gamepad1.a){
+            gateOpen=true;
+        }else{
+            gateOpen =false;
+        }
+
+        pollengate.setPosition(gateOpen ? 0.3 : 0.06);
 
         /*
 
