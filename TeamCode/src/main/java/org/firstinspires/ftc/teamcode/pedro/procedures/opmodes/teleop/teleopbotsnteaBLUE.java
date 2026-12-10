@@ -54,6 +54,10 @@ public class teleopbotsnteaBLUE extends OpMode {
     private boolean tracking = true;   // starts tracking
     private double holdAngle = 90;     // used while tracking is off; D-pad changes it
 
+    private static final double INTAKE_ACTIVE_POS = 0.78;
+    private static final double INTAKE_HOLD_POS = 0.4;
+    private Servo flowerservo;
+
     private void selectHive(double robotY) {
         if (hive1 && robotY < SPLIT_Y - SWITCH_BAND) hive1 = false;
         else if (!hive1 && robotY > SPLIT_Y + SWITCH_BAND) hive1 = true;
@@ -83,6 +87,8 @@ public class teleopbotsnteaBLUE extends OpMode {
         nectarshooter = hardwareMap.get(DcMotorEx.class, "nectarshooter");
         nectarshooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         nectarshooter.setDirection(FORWARD);
+        flowerservo = hardwareMap.get(Servo.class, "flower");
+
 
         pollenshooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
                 new PIDFCoefficients(P, 0, 0, F));
@@ -93,6 +99,8 @@ public class teleopbotsnteaBLUE extends OpMode {
         pollengate.setPosition(1.0);
 
         telemetry.setMsTransmissionInterval(100);
+        flowerservo.setPosition(INTAKE_HOLD_POS);
+
     }
 
     @Override
@@ -122,8 +130,16 @@ public class teleopbotsnteaBLUE extends OpMode {
         );
 
         // reloc: hold A with the robot on the start pose
-        if (gamepad1.a) {
+        if (gamepad1.x) {
             follower.setPose(startPose);
+        }
+
+        if (gamepad2.a){
+            transfer.setPower(-1);
+            intake.setPower(1);
+        }else{
+            transfer.setPower(0);
+            intake.setPower(0);
         }
 
         follower.update(); // must run every loop
@@ -135,9 +151,14 @@ public class teleopbotsnteaBLUE extends OpMode {
         }
 
         if (gamepad2.left_trigger_pressed) {
-            intake.setPower(1.0);
+            intake.setPower(-1.0);
         } else {
             intake.setPower(0);
+        }
+        if (gamepad1.right_bumper) {
+            flowerservo.setPosition(INTAKE_ACTIVE_POS);
+        } else {
+            flowerservo.setPosition(INTAKE_HOLD_POS);
         }
 
         // ----- Shooter and gate -----

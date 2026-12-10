@@ -15,8 +15,9 @@ public class flowerintaketesting extends OpMode {
 
     private static final double INTAKE_ACTIVE_POS = 0.78;
     private static final double INTAKE_HOLD_POS = 0.5;
-    private Follower follower;
     private Servo flowerservo;
+    private Follower follower;
+
 
     @Override
     public void init() {
