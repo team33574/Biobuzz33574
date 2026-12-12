@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters;
 
+import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.REVERSE;
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -7,6 +9,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -14,28 +17,32 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 @TeleOp(name = "pollen shooter pidf tuning")
 public class pollenshooterpidftuning extends LinearOpMode {
 
-    public static double kP = 0;
+    // ----- Tunable live from FTC Dashboard -----
+    public static double kP = 0.015;
     public static double kI = 0.00000;
     public static double kD = 0.00000;
-    public static double kF = 0.000406;
+    public static double kF = 0.0004125;
+    public static double HIGH_GOAL_VELOCITY = 1390;
 
-    public static double HIGH_GOAL_VELOCITY = 1379;
+    public static double GATE_OPEN_POS = 0.3;
+    public static double GATE_CLOSED_POS = 0.06;
+    public static double READY_TOL = 40;
 
+    private DcMotor intake;
+    private DcMotor transfer;
+    private Servo pollengate;
     private DcMotorEx pollenshooter;
     private VoltageSensor batteryVoltageSensor;
-    private ElapsedTime loopTimer = new ElapsedTime();
-    private ElapsedTime spinUpTimer = new ElapsedTime();
+
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime spinUpTimer = new ElapsedTime();
 
     private double targetVelocity = 0.0;
     private double integralSum = 0.0;
     private double lastError = 0.0;
     private boolean isSpinningUp = false;
     private double lastSpinUpTime = 0.0;
-
-    private final double[] stepSizes = {0.001, 0.0001, 0.00001};
-    private int stepIndex = 1; // Starts at 0.0001
-
-    private boolean lastUp, lastDown, lastLeft, lastRight, lastA, lastB, lastRB, lastLB;
+    private boolean gateOpen = false;
 
     @Override
     public void runOpMode() {
@@ -45,6 +52,15 @@ public class pollenshooterpidftuning extends LinearOpMode {
         pollenshooter = hardwareMap.get(DcMotorEx.class, "pollenshooter");
         batteryVoltageSensor = hardwareMap.voltageSensor.iterator().next();
 
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake.setDirection(REVERSE);
+
+        transfer = hardwareMap.get(DcMotor.class, "transfer");
+        transfer.setDirection(REVERSE);
+
+        pollengate = hardwareMap.get(Servo.class, "gate");
+        pollengate.setPosition(GATE_CLOSED_POS);
+
         pollenshooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         pollenshooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
@@ -52,36 +68,21 @@ public class pollenshooterpidftuning extends LinearOpMode {
         loopTimer.reset();
 
         while (opModeIsActive()) {
-            // Change step size with Bumpers (RB = finer, LB = coarser)
-            if (gamepad1.right_bumper && !lastRB) {
-                stepIndex = (stepIndex + 1) % stepSizes.length;
+
+            // ----- Intake / transfer (gamepad1) -----
+            if (gamepad1.a) {
+                intake.setPower(1.0);
+                transfer.setPower(-1.0);
+            } else {
+                intake.setPower(gamepad1.left_trigger > 0.1 ? -1.0 : 0);
+                transfer.setPower(gamepad1.left_bumper ? 1.0 : 0);
             }
-            if (gamepad1.left_bumper && !lastLB) {
-                stepIndex = (stepIndex - 1 + stepSizes.length) % stepSizes.length;
-            }
-            double step = stepSizes[stepIndex];
 
-            // Adjust gains by current step size
-            if (gamepad1.dpad_up && !lastUp) kF += step;
-            if (gamepad1.dpad_down && !lastDown) kF = Math.max(0.0, kF - step);
-            if (gamepad1.dpad_right && !lastRight) kP += step;
-            if (gamepad1.dpad_left && !lastLeft) kP = Math.max(0.0, kP - step);
-            if (gamepad1.a && !lastA) kD += step;
-            if (gamepad1.b && !lastB) kD = Math.max(0.0, kD - step);
-
-            lastUp = gamepad1.dpad_up;
-            lastDown = gamepad1.dpad_down;
-            lastLeft = gamepad1.dpad_left;
-            lastRight = gamepad1.dpad_right;
-            lastA = gamepad1.a;
-            lastB = gamepad1.b;
-            lastRB = gamepad1.right_bumper;
-            lastLB = gamepad1.left_bumper;
-
+            // ----- Shooter target: hold right trigger to shoot -----
             double previousTarget = targetVelocity;
             targetVelocity = (gamepad1.right_trigger > 0.1) ? HIGH_GOAL_VELOCITY : 0.0;
 
-            // Start timer the instant the trigger is pressed
+            // start of spin-up
             if (targetVelocity > 0 && previousTarget == 0) {
                 spinUpTimer.reset();
                 isSpinningUp = true;
@@ -90,7 +91,7 @@ public class pollenshooterpidftuning extends LinearOpMode {
             double currentVel = pollenshooter.getVelocity();
             double error = targetVelocity - currentVel;
 
-            // Stop timer once current velocity reaches target velocity
+            // record spin-up time when target speed is reached
             if (isSpinningUp && targetVelocity > 0 && currentVel >= targetVelocity) {
                 lastSpinUpTime = spinUpTimer.seconds();
                 isSpinningUp = false;
@@ -101,25 +102,31 @@ public class pollenshooterpidftuning extends LinearOpMode {
                 integralSum = 0.0;
                 lastError = 0.0;
                 isSpinningUp = false;
+                gateOpen = false;
                 loopTimer.reset();
             } else {
                 updateFlywheelPIDF(targetVelocity, currentVel, error);
+
+                // open the gate once up to speed, stay open while trigger is held
+                if (Math.abs(error) < READY_TOL) {
+                    if (!gateOpen) gamepad1.rumble(300); // buzz once when it opens
+                    gateOpen = true;
+                }
             }
 
+            pollengate.setPosition(gateOpen ? GATE_OPEN_POS : GATE_CLOSED_POS);
+
+            // ----- Telemetry -----
             // Pure numbers -> graphed in FTC Dashboard
             telemetry.addData("Target Velocity", Math.round(targetVelocity * 1000.0) / 1000.0);
             telemetry.addData("Current Velocity", Math.round(currentVel * 1000.0) / 1000.0);
             telemetry.addData("Error", Math.round(error * 1000.0) / 1000.0);
             telemetry.addData("Motor Power", Math.round(pollenshooter.getPower() * 1000.0) / 1000.0);
 
-            // Formatted as String with " s" -> shown in Telemetry box ONLY (excluded from Graph!)
+            // Strings -> shown in the telemetry box only (not graphed)
             double displaySpinUp = isSpinningUp ? spinUpTimer.seconds() : lastSpinUpTime;
             telemetry.addData("Spin-Up Time", "%.3f s", displaySpinUp);
-
-            telemetry.addData("Step Size", step);
-            telemetry.addData("Live kF", kF);
-            telemetry.addData("Live kP", kP);
-            telemetry.addData("Live kD", kD);
+            telemetry.addData("Gate open", gateOpen);
             telemetry.update();
         }
     }

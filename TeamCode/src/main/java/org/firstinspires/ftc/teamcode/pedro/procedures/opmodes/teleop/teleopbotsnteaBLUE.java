@@ -14,6 +14,8 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.autobluerykenposes;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.PoseStorage;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
 
 @TeleOp(name = "FINAL TELEOP BLUE")
@@ -22,9 +24,10 @@ public class teleopbotsnteaBLUE extends OpMode {
     private turretodo turret;
     private DcMotor intake;
     private DcMotor transfer;
+    private Servo pollengate;
+
     private DcMotorEx pollenshooter;
     private DcMotorEx nectarshooter;
-    private Servo pollengate;
 
     public double highVelocity = 1480;
     public double highVelocity2 = 1700;
@@ -41,8 +44,9 @@ public class teleopbotsnteaBLUE extends OpMode {
 
     // ---------- Pose ----------
     private static final double START_HEADING_DEG = -90; // 0 = +X, 90 = +Y, counterclockwise positive
-    private final Pose startPose = new Pose(83, 130, Math.toRadians(START_HEADING_DEG));
 
+    private Pose startPose;
+    private final Pose relocPose = new Pose(83, 130, Math.toRadians(START_HEADING_DEG));
     // ---------- Hives (blue) ----------
     private static final double HIVE1_X = 83, HIVE1_Y = 90; // tracked when y is above the split
     private static final double HIVE2_X = 83, HIVE2_Y = 51; // tracked when y is below the split
@@ -67,6 +71,11 @@ public class teleopbotsnteaBLUE extends OpMode {
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
+        if (PoseStorage.lastPose != null) {
+            startPose = PoseStorage.lastPose;      // where the auto ended
+        } else {
+            startPose = new Pose(83, 130, Math.toRadians(START_HEADING_DEG));   // fallback for practice
+        }
         follower.setPose(startPose);
         follower.update();
 
@@ -79,6 +88,8 @@ public class teleopbotsnteaBLUE extends OpMode {
 
         transfer = hardwareMap.get(DcMotor.class, "transfer");
         transfer.setDirection(REVERSE);
+        pollengate = hardwareMap.get(Servo.class, "gate");
+        pollengate.setPosition(1.0);
 
         pollenshooter = hardwareMap.get(DcMotorEx.class, "pollenshooter");
         pollenshooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -95,8 +106,6 @@ public class teleopbotsnteaBLUE extends OpMode {
         nectarshooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
                 new PIDFCoefficients(P2, 0, 0, F2));
 
-        pollengate = hardwareMap.get(Servo.class, "gate");
-        pollengate.setPosition(1.0);
 
         telemetry.setMsTransmissionInterval(100);
         flowerservo.setPosition(INTAKE_HOLD_POS);
@@ -122,39 +131,24 @@ public class teleopbotsnteaBLUE extends OpMode {
 
     @Override
     public void loop() {
-        ManualDrive.driveOrHold(
-                follower,
-                -gamepad1.left_stick_y,
-                gamepad1.left_stick_x,
-                -gamepad1.right_stick_x
-        );
-
+        double forward = -gamepad1.left_stick_y;
+        double lateral = gamepad1.left_stick_x;
+        double turn = -gamepad1.right_stick_x;
+        follower.manual(forward, lateral, turn);
+        follower.update();
         // reloc: hold A with the robot on the start pose
         if (gamepad1.x) {
-            follower.setPose(startPose);
+            follower.setPose(relocPose);
         }
 
-        if (gamepad2.a){
-            transfer.setPower(-1);
-            intake.setPower(1);
-        }else{
-            transfer.setPower(0);
-            intake.setPower(0);
-        }
-
-        follower.update(); // must run every loop
-
-        if (gamepad2.left_bumper) {
-            transfer.setPower(1.0);
+        if (gamepad2.a) {//reverse
+            intake.setPower(1.0);
+            transfer.setPower(-1.0);
         } else {
-            transfer.setPower(0);
+            intake.setPower(gamepad2.left_trigger_pressed ? -1.0 : 0);
+            transfer.setPower(gamepad2.left_bumper ? 1.0 : 0);
         }
 
-        if (gamepad2.left_trigger_pressed) {
-            intake.setPower(-1.0);
-        } else {
-            intake.setPower(0);
-        }
         if (gamepad1.right_bumper) {
             flowerservo.setPosition(INTAKE_ACTIVE_POS);
         } else {

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro.procedures.pedrocommands;
+package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands;
 
 import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD;
 

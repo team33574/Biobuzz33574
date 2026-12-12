@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro.procedures.pedrocommands;
+package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands;
 
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.behaviors.*;

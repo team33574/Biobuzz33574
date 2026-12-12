@@ -20,7 +20,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import static com.pedropathing.ivy.Scheduler.schedule;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-import org.firstinspires.ftc.teamcode.pedro.procedures.pedrocommands.shooterfortimepf;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.shooterfortimepf;
 
 @Autonomous(name = "pedroivytest3", group = "Autonomous")
 public class testcode2 extends LinearOpMode {
