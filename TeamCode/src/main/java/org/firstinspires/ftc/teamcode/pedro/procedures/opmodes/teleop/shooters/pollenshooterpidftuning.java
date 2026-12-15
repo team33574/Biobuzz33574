@@ -18,15 +18,15 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class pollenshooterpidftuning extends LinearOpMode {
 
     // ----- Tunable live from FTC Dashboard -----
-    public static double kP = 0.015;
+    public static double kP = 0.0207;
     public static double kI = 0.00000;
     public static double kD = 0.00000;
-    public static double kF = 0.0004125;
+    public static double kF = 0.00044365;
     public static double HIGH_GOAL_VELOCITY = 1390;
 
     public static double GATE_OPEN_POS = 0.3;
     public static double GATE_CLOSED_POS = 0.06;
-    public static double READY_TOL = 40;
+    public static double READY_TOL = 25;
 
     private DcMotor intake;
     private DcMotor transfer;
@@ -68,6 +68,8 @@ public class pollenshooterpidftuning extends LinearOpMode {
         loopTimer.reset();
 
         while (opModeIsActive()) {
+            double loopTimeMs = loopTimer.milliseconds();
+            loopTimer.reset();
 
             // ----- Intake / transfer (gamepad1) -----
             if (gamepad1.a) {
@@ -117,6 +119,9 @@ public class pollenshooterpidftuning extends LinearOpMode {
             pollengate.setPosition(gateOpen ? GATE_OPEN_POS : GATE_CLOSED_POS);
 
             // ----- Telemetry -----
+
+            telemetry.addData("Loop Time (ms)", "%.2f", loopTimeMs);
+            telemetry.addData("Loop Hz", "%.1f", 1000.0 / Math.max(loopTimeMs, 0.001));
             // Pure numbers -> graphed in FTC Dashboard
             telemetry.addData("Target Velocity", Math.round(targetVelocity * 1000.0) / 1000.0);
             telemetry.addData("Current Velocity", Math.round(currentVel * 1000.0) / 1000.0);

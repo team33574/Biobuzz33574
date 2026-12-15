@@ -6,28 +6,27 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
-/**Usage:
-   init:  shooter = new pollenshooterclass(hardwareMap);
-   loop:  if (trigger) shooter.spinUp(); else shooter.stop();
-          shooter.update();
- */
 @Config
 public class pollenshooterclass {
 
-    // ----- Tuned values (still editable live from FTC Dashboard) -----
-    public static double kP = 0.015;
+    public static double kP = 0.0207;
     public static double kI = 0.00000;
     public static double kD = 0.00000;
-    public static double kF = 0.0004125;
+    public static double kF = 0.00044365;
     public static double HIGH_GOAL_VELOCITY = 1390;
-    public static double READY_TOL = 40;
+    public static double READY_TOL = 25;
 
     private final DcMotorEx motor;
     private final VoltageSensor batteryVoltageSensor;
     private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime voltageTimer = new ElapsedTime();
 
     private double targetVelocity = 0.0;
+    private double cachedVelocity = 0.0;
+    private double cachedVoltage = 12.0;
+    private double lastPower = Double.NaN;
     private double integralSum = 0.0;
     private double lastError = 0.0;
 
@@ -38,36 +37,29 @@ public class pollenshooterclass {
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
+        cachedVoltage = batteryVoltageSensor.getVoltage();
         loopTimer.reset();
+        voltageTimer.reset();
     }
 
-    /*Spin to the default high goal velocity. */
-    public void spinUp() {
-        targetVelocity = HIGH_GOAL_VELOCITY;
-    }
+    public void spinUp() { targetVelocity = HIGH_GOAL_VELOCITY; }
+    public void setTargetVelocity(double velocity) { targetVelocity = velocity; }
+    public void stop() { targetVelocity = 0.0; }
 
-    /* Spin to a custom velocity (ticks/sec). */
-    public void setTargetVelocity(double velocity) {
-        targetVelocity = velocity;
-    }
-
-    /* Stop the shooter. */
-    public void stop() {
-        targetVelocity = 0.0;
-    }
-
-    /*  Runs the PIDF and sets motor power. */
     public void update() {
+        // 1. Only send 0.0 power once when stopping
         if (targetVelocity == 0.0) {
-            motor.setPower(0.0);
+            setMotorPower(0.0);
+            cachedVelocity = 0.0;
             integralSum = 0.0;
             lastError = 0.0;
             loopTimer.reset();
             return;
         }
 
-        double currentVelocity = motor.getVelocity();
-        double error = targetVelocity - currentVelocity;
+        // 2. Read velocity once per loop and store it for isAtSpeed() & telemetry
+        cachedVelocity = motor.getVelocity();
+        double error = targetVelocity - cachedVelocity;
 
         double deltaTime = loopTimer.seconds();
         loopTimer.reset();
@@ -80,21 +72,33 @@ public class pollenshooterclass {
         double d = kD * derivative;
         double f = kF * targetVelocity;
 
-        double voltage = batteryVoltageSensor.getVoltage();
-        if (voltage <= 1.0) voltage = 12.0;
+        // 3. Refresh battery voltage only 4 times/sec instead of every loop
+        if (voltageTimer.milliseconds() >= 250) {
+            double v = batteryVoltageSensor.getVoltage();
+            if (v > 1.0) cachedVoltage = v;
+            voltageTimer.reset();
+        }
 
-        double power = (p + i + d + f) * (12.0 / voltage);
-        motor.setPower(power);
+        double power = Range.clip((p + i + d + f) * (12.0 / cachedVoltage), -1.0, 1.0);
+        setMotorPower(power);
         lastError = error;
     }
 
-    /* True when the flywheel is spinning and within READY_TOL of the target. */
+    private void setMotorPower(double power) {
+        // Avoid redundant USB/RS485 writes if power hasn't meaningfully changed
+        if (Double.isNaN(lastPower) || Math.abs(power - lastPower) > 1e-4) {
+            motor.setPower(power);
+            lastPower = power;
+        }
+    }
+
+    // Uses cachedVelocity instead of triggering a second hardware read
     public boolean isAtSpeed() {
-        return targetVelocity > 0 && Math.abs(targetVelocity - motor.getVelocity()) < READY_TOL;
+        return targetVelocity > 0 && Math.abs(targetVelocity - cachedVelocity) < READY_TOL;
     }
 
     public boolean isSpinning() { return targetVelocity > 0; }
-    public double getVelocity() { return motor.getVelocity(); }
+    public double getVelocity() { return cachedVelocity; }
     public double getTargetVelocity() { return targetVelocity; }
-    public double getPower() { return motor.getPower(); }
+    public double getPower() { return Double.isNaN(lastPower) ? 0.0 : lastPower; }
 }

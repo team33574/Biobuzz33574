@@ -33,11 +33,12 @@ public class autobluerykenposes {
     private final Pose shoot2Control3 = poseFactory.of(126.8024, 21.0071, 0);
     private final Pose shoot2Control4 = poseFactory.of(112.8108, 7.0149, 0);
     private final Pose flower2Start = poseFactory.of(83.7364, 20.6372, 90);
-    private final Pose flower2 = poseFactory.of(94.1788, 9.0533, -90);
-    private final Pose flower2Control1 = poseFactory.of(99.3891, 47.7944, 0);
-    private final Pose flowerintake2Start = poseFactory.of(94.1788, 9.0533, -90);
-    private final Pose flowerintake2 = poseFactory.of(134.4342, 6.4674, -90);
-    private final Pose shoot3Start = poseFactory.of(134.4342, 6.4674, -90);
+    private final Pose flower2 = poseFactory.of(94.467, 11.9352, -90);
+    private final Pose flower2Control1 = poseFactory.of(100.2536, 55.5755, 0);
+    private final Pose flowerintake2Start = poseFactory.of(94.467, 11.9352, -90);
+    private final Pose flowerintake2 = poseFactory.of(94.088, 10.2138, -90);
+    private final Pose flowerintake2Control1 = poseFactory.of(95.3157, 50.9131, 0);
+    private final Pose shoot3Start = poseFactory.of(94.088, 10.2138, -90);
     private final Pose shoot3 = poseFactory.of(83.8365, 20.1959, 90);
     private final Pose shoot3Control1 = poseFactory.of(100.5643, 52.9874, 0);
     private final Pose parkStart = poseFactory.of(83.8365, 20.1959, 0);
@@ -55,7 +56,7 @@ public class autobluerykenposes {
     }
 
     public Path shoot2() {
-        return Paths.curve(shoot2Start, shoot2Control1, shoot2Control2, shoot2Control3, shoot2).linear(shoot2Start, shoot2);
+        return Paths.curve(shoot2Start, shoot2Control1, shoot2Control2, shoot2Control3, shoot2Control4, shoot2).linear(shoot2Start, shoot2);
     }
 
     public Path flower2() {
@@ -63,7 +64,7 @@ public class autobluerykenposes {
     }
 
     public Path flowerintake2() {
-        return Paths.line(flowerintake2Start, flowerintake2).linear(flowerintake2Start, flowerintake2);
+        return Paths.curve(flowerintake2Start, flowerintake2Control1, flowerintake2).linear(flowerintake2Start, flowerintake2);
     }
 
     public Path shoot3() {
@@ -71,7 +72,7 @@ public class autobluerykenposes {
     }
 
     public Path park() {
-        return Paths.line(parkStart, blueparkpos).linear(parkStart, blueparkpos);
+        return Paths.line(parkStart,  blueparkpos).linear(parkStart, blueparkpos);
     }
 
 }

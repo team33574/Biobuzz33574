@@ -1,0 +1,104 @@
+package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters;
+
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
+
+@Config
+public class nectarshooterclass {
+
+    public static double kP = 0.004;
+    public static double kI = 0.00000;
+    public static double kD = 0.00000;
+    public static double kF = 0.000423365;
+    public static double HIGH_GOAL_VELOCITY = 1750;
+    public static double READY_TOL = 25;
+
+    private final DcMotorEx motor;
+    private final VoltageSensor batteryVoltageSensor;
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+
+    private double targetVelocity = 0.0;
+    private double cachedVelocity = 0.0;
+    private double cachedVoltage = 12.0;
+    private double lastPower = Double.NaN;
+    private double integralSum = 0.0;
+    private double lastError = 0.0;
+
+    public nectarshooterclass(HardwareMap hardwareMap) {
+        motor = hardwareMap.get(DcMotorEx.class, "nectarshooter");
+        batteryVoltageSensor = hardwareMap.voltageSensor.iterator().next();
+
+        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        cachedVoltage = batteryVoltageSensor.getVoltage();
+        loopTimer.reset();
+        voltageTimer.reset();
+    }
+
+    public void spinUp() { targetVelocity = HIGH_GOAL_VELOCITY; }
+    public void setTargetVelocity(double velocity) { targetVelocity = velocity; }
+    public void stop() { targetVelocity = 0.0; }
+
+    public void update() {
+        // 1. Only send 0.0 power once when stopping
+        if (targetVelocity == 0.0) {
+            setMotorPower(0.0);
+            cachedVelocity = 0.0;
+            integralSum = 0.0;
+            lastError = 0.0;
+            loopTimer.reset();
+            return;
+        }
+
+        // 2. Read velocity once per loop and store it for isAtSpeed() & telemetry
+        cachedVelocity = motor.getVelocity();
+        double error = targetVelocity - cachedVelocity;
+
+        double deltaTime = loopTimer.seconds();
+        loopTimer.reset();
+        if (deltaTime <= 0.0001) deltaTime = 0.001;
+
+        double p = kP * error;
+        integralSum += error * deltaTime;
+        double i = kI * integralSum;
+        double derivative = (error - lastError) / deltaTime;
+        double d = kD * derivative;
+        double f = kF * targetVelocity;
+
+        // 3. Refresh battery voltage only 4 times/sec instead of every loop
+        if (voltageTimer.milliseconds() >= 250) {
+            double v = batteryVoltageSensor.getVoltage();
+            if (v > 1.0) cachedVoltage = v;
+            voltageTimer.reset();
+        }
+
+        double power = Range.clip((p + i + d + f) * (12.0 / cachedVoltage), -1.0, 1.0);
+        setMotorPower(power);
+        lastError = error;
+    }
+
+    private void setMotorPower(double power) {
+        // Avoid redundant USB/RS485 writes if power hasn't meaningfully changed
+        if (Double.isNaN(lastPower) || Math.abs(power - lastPower) > 1e-4) {
+            motor.setPower(power);
+            lastPower = power;
+        }
+    }
+
+    // Uses cachedVelocity instead of triggering a second hardware read
+    public boolean isAtSpeed() {
+        return targetVelocity > 0 && Math.abs(targetVelocity - cachedVelocity) < READY_TOL;
+    }
+
+    public boolean isSpinning() { return targetVelocity > 0; }
+    public double getVelocity() { return cachedVelocity; }
+    public double getTargetVelocity() { return targetVelocity; }
+    public double getPower() { return Double.isNaN(lastPower) ? 0.0 : lastPower; }
+}

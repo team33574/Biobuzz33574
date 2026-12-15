@@ -6,27 +6,22 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.Range;
 
 public class turretodo {
-    // ---------- Shared ----------
     private static final double PWM_MIN_US = 500, PWM_MAX_US = 2500;
     private static final double START_ANGLE_DEG = 90; // turret angle at Init (90 = pointing left)
 
     // Smoothness (tune these)
-    private static final double SMOOTH_TAU_SEC = 0.10;        // bigger = smoother but laggier
-    private static final double MAX_SPEED_DEG_PER_SEC = 450;  // speed limit; lower = gentler
-    private static final double WRITE_THRESHOLD = 0.001;      // ignore servo changes smaller than this
+    private static final double SMOOTH_TAU_SEC = 0.03;        // bigger = smoother but laggier
+    private static final double MAX_SPEED_DEG_PER_SEC = 1600;  // speed limit; lower = gentler
+    private static final double WRITE_THRESHOLD = 0.004;      // ignore servo changes smaller than this
     private static final double GAP_HYSTERESIS_DEG = 8;       // stops flip-flopping when the target is out of reach
     private static final double AIM_TRIM_DEG = 0;             // constant aim bias; adjust a degree at a time
 
-    // ---------- Nectar turret ("turret1") ----------
-    // Turret angle (left = positive, increasing order) -> servo position.
-    // PLACEHOLDERS copied from pollen: remeasure these with the calibrate OpMode.
     private static final double[] NECTAR_ANGLE = {  -90,     0,     90 };
     private static final double[] NECTAR_POS   = { 0.792, 0.546,  0.299 };
     private static final double NECTAR_POS_MIN = 0.0, NECTAR_POS_MAX = 1.0;
     private static final double NECTAR_OFFSET_X = 4.925551181, NECTAR_OFFSET_Y = 0; // forward = +X, left = +Y, inches
     private static final double NECTAR_CABLE_LIMIT_DEG = 90; // max twist from forward; use 90 to hold strictly to +/-90
 
-    // ---------- Pollen turret ("turret2") ----------
     private static final double[] POLLEN_ANGLE = {  -90,     0,     90 };
     private static final double[] POLLEN_POS   = { 0.832, 0.582,  0.320 };
     private static final double POLLEN_POS_MIN = 0.0, POLLEN_POS_MAX = 1.0;
@@ -76,7 +71,6 @@ public class turretodo {
             return ang[i] + slope * (p - pos[i]);
         }
 
-        /** Turn the wanted angle into one inside the window. If none fits, park on the nearest end. */
         double fit(double raw) {
             double d = wrapDeg(raw);
             for (int k = -1; k <= 1; k++) {
@@ -100,7 +94,6 @@ public class turretodo {
             goTo(Math.toDegrees(angleWrap(toTarget - headingRad)) + AIM_TRIM_DEG, dt); // same formula as the auto-rotate code
         }
 
-        /** Move toward a wanted turret angle (0 = forward, + = left) with the same smoothing and speed limit. */
         void goTo(double wantedDeg, double dt) {
             rawDeg = wantedDeg;
             desired = fit(rawDeg);
@@ -143,14 +136,12 @@ public class turretodo {
         pollen = new Mount(s2, POLLEN_ANGLE, POLLEN_POS, POLLEN_POS_MIN, POLLEN_POS_MAX,
                 POLLEN_OFFSET_X, POLLEN_OFFSET_Y, POLLEN_CABLE_LIMIT_DEG);
     }
-
-    /** Change the point both turrets face (inches). */
     public void setTarget(double x, double y) {//target pos
         targetX = x;
         targetY = y;
     }
 
-    /** Call every loop with the robot pose (x, y in inches, heading in radians). */
+    // Call every loop with the robot pose (x, y in inches, heading in radians).
     private double tickDt() {
         double now = System.nanoTime() / 1e9;
         double dt = hasTime ? Range.clip(now - lastTime, 0.0, 0.1) : 0;
@@ -167,14 +158,13 @@ public class turretodo {
 
     public void hold(double deg) {//hold a pos
         double dt = tickDt();
-        //nectar.goTo(deg, dt);
+        nectar.goTo(deg, dt);
         pollen.goTo(deg, dt);
     }
 
     public double getTargetX() { return targetX; }
     public double getTargetY() { return targetY; }
 
-    /** Fixed angle relative to the robot front (0 = forward, + = left), for both turrets. Jumps immediately. */
     public void setAngle(double deg) {//sets to a pos
         nectar.jumpTo(nectar.fit(deg));
         pollen.jumpTo(pollen.fit(deg));

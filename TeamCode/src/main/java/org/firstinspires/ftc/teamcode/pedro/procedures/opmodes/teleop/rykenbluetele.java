@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop; // match
 import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.FORWARD;
 import static com.qualcomm.robotcore.hardware.DcMotorSimple.Direction.REVERSE;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.qualcomm.hardware.lynx.LynxModule;
+
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
@@ -12,12 +15,18 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.autobluerykenposes;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.PoseStorage;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters.nectarshooterclass;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters.pollenshooterclass;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
+
+import java.util.List;
 
 @TeleOp(name = "Blue Teleop Ryken")
 public class rykenbluetele extends OpMode {
@@ -27,15 +36,12 @@ public class rykenbluetele extends OpMode {
     private DcMotor transfer;
     private Servo pollengate;
     private Pose startPose;
+    ElapsedTime loopTimer = new ElapsedTime();
+
     private pollenshooterclass pollenShooter;
-    private DcMotorEx nectarshooter;
-
-    public double highVelocity2 = 1700;
-    double curTargetVelocity2 = highVelocity2;
-    double F2 = 13;
-    double P2 = 96;
-
+    private nectarshooterclass nectarShooter;
     private boolean gateOpen = false;
+
 
     // ---------- Pose ----------
     private static final double START_HEADING_DEG = -90;
@@ -64,6 +70,12 @@ public class rykenbluetele extends OpMode {
     @Override
     public void init() {
 
+        List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
+
+        for (LynxModule hub : allHubs) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
+
         if (PoseStorage.lastPose != null) {
             startPose = PoseStorage.lastPose;
         } else {
@@ -79,6 +91,7 @@ public class rykenbluetele extends OpMode {
         hive1 = startPose.y() > SPLIT_Y;
         selectHive(startPose.y());
 
+
         intake = hardwareMap.get(DcMotor.class, "intake");
         intake.setDirection(REVERSE);
 
@@ -89,12 +102,7 @@ public class rykenbluetele extends OpMode {
 
         // pollen shooter (class sets up its own motor)
         pollenShooter = new pollenshooterclass(hardwareMap);
-
-        nectarshooter = hardwareMap.get(DcMotorEx.class, "nectarshooter");
-        nectarshooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        nectarshooter.setDirection(FORWARD);
-        nectarshooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(P2, 0, 0, F2));
+        nectarShooter = new nectarshooterclass(hardwareMap);
 
         flowerservo = hardwareMap.get(Servo.class, "flower");
         flowerservo.setPosition(INTAKE_HOLD_POS);
@@ -110,6 +118,7 @@ public class rykenbluetele extends OpMode {
         selectHive(p.y());
         turret.hold(90);
 
+
         telemetry.addData("Pose", "x=%.1f  y=%.1f  h=%.1f", p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.addData("Turrets", "holding 90 until Start");
     }
@@ -117,12 +126,19 @@ public class rykenbluetele extends OpMode {
     @Override
     public void start() {
         tracking = true;
+        loopTimer.reset();
+
     }
 
     @Override
     public void loop() {
+        double loopTimeMs = loopTimer.milliseconds();
+        loopTimer.reset();
+        pollenShooter.update();
+        nectarShooter.update();
+
         double forward = -gamepad1.left_stick_y;
-        double lateral = gamepad1.left_stick_x;
+        double lateral = -gamepad1.left_stick_x;
         double turn = -gamepad1.right_stick_x;
         follower.manual(forward, lateral, turn);
         follower.update();
@@ -147,24 +163,19 @@ public class rykenbluetele extends OpMode {
         }
 
         // ----- Shooter and gate -----
-        double curVelocity2 = nectarshooter.getVelocity();
-
         if (gamepad2.right_trigger_pressed) { // shoot
             pollenShooter.spinUp();
-            nectarshooter.setVelocity(curTargetVelocity2);
-
+            nectarShooter.spinUp();
             // wait for pollen at speed, then stay open while the trigger is pressed
-            if (pollenShooter.isAtSpeed()) {
+            if (pollenShooter.isAtSpeed()&&nectarShooter.isAtSpeed()) {
                 if (!gateOpen) gamepad2.rumble(300); // buzz once when it first opens
                 gateOpen = true;
             }
         } else {
             pollenShooter.stop();
-            nectarshooter.setVelocity(0);
+            nectarShooter.stop();
             gateOpen = false;
         }
-
-        pollenShooter.update(); // must run every loop
 
         pollengate.setPosition(gateOpen ? 0.3 : 0.06);
 
@@ -181,7 +192,9 @@ public class rykenbluetele extends OpMode {
         if (tracking) turret.update(p.x(), p.y(), p.heading());
         else          turret.hold(holdAngle);
 
-        // ----- Telemetry -----
+        telemetry.addData("Loop Time (ms)", "%.2f", loopTimeMs);
+        telemetry.addData("Loop Hz", "%.1f", 1000.0 / Math.max(loopTimeMs, 0.001));
+
         telemetry.addData("Pose", "x=%.1f  y=%.1f  h=%.1f", p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.addData("Tracking hive", hive1 ? "1 (83, 90)" : "2 (83, 51)");
         telemetry.addData("Dist to hive", "%.1f",
@@ -202,7 +215,11 @@ public class rykenbluetele extends OpMode {
         telemetry.addData("Gate open", gateOpen);
         telemetry.addData("targ_vel pollen", pollenShooter.getTargetVelocity());
         telemetry.addData("cur_vel pollen", "%.1f", pollenShooter.getVelocity());
-        telemetry.addData("targ_vel nectar", curTargetVelocity2);
-        telemetry.addData("cur_vel nectar", "%.1f", curVelocity2);
+        telemetry.addData("targ_vel nectar", nectarShooter.getTargetVelocity());
+        telemetry.addData("cur_vel nectar", "%.1f", nectarShooter.getVelocity());
+
+        telemetry.update();
+
+
     }
 }
