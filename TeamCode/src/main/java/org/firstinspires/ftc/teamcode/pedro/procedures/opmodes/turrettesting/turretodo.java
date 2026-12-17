@@ -1,8 +1,11 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting; // match your folder
 
+import static com.pedropathing.ivy.commands.Commands.instant;
+
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.util.Range;
 
 public class turretodo {
@@ -181,7 +184,10 @@ public class turretodo {
         while (a <= -180) a += 360;
         return a;
     }
-
+//auto
+    public Command setAngleCommand(double deg) {
+        return instant(() -> setAngle(deg));
+    }
     public double getNectarWanted()      { return nectar.rawDeg; }
     public double getNectarAngle()       { return nectar.cmd; }
     public boolean isNectarOutOfReach()  { return nectar.outOfReach; }

@@ -1,9 +1,14 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters;
 
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+
 import com.acmerobotics.dashboard.config.Config;
+import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -11,17 +16,25 @@ import com.qualcomm.robotcore.util.Range;
 @Config
 public class pollenshooterclass {
 
-    public static double kP = 0.0207;
+    // ---------- Flywheel ----------
+    public static double kP = 0.02173;
     public static double kI = 0.00000;
     public static double kD = 0.00000;
     public static double kF = 0.00044365;
     public static double HIGH_GOAL_VELOCITY = 1390;
     public static double READY_TOL = 25;
 
+    // ---------- Gate ----------
+    public static double GATE_OPEN_POS = 0.3;
+    public static double GATE_CLOSED_POS = 0.06;
+    public static double SPINUP_TIMEOUT_S = 2; // give up waiting for speed after this long
+
     private final DcMotorEx motor;
+    private final Servo gate;
     private final VoltageSensor batteryVoltageSensor;
     private final ElapsedTime loopTimer = new ElapsedTime();
     private final ElapsedTime voltageTimer = new ElapsedTime();
+    private final ElapsedTime timeoutTimer = new ElapsedTime();
 
     private double targetVelocity = 0.0;
     private double cachedVelocity = 0.0;
@@ -37,14 +50,20 @@ public class pollenshooterclass {
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
+        gate = hardwareMap.get(Servo.class, "gate");
+        gate.setPosition(GATE_CLOSED_POS);
+
         cachedVoltage = batteryVoltageSensor.getVoltage();
         loopTimer.reset();
         voltageTimer.reset();
     }
 
-    public void spinUp() { targetVelocity = HIGH_GOAL_VELOCITY; }
+    public void spinUpNow() { targetVelocity = HIGH_GOAL_VELOCITY; }
     public void setTargetVelocity(double velocity) { targetVelocity = velocity; }
-    public void stop() { targetVelocity = 0.0; }
+    public void stopNow() { targetVelocity = 0.0; }
+
+    public void openGateNow()  { gate.setPosition(GATE_OPEN_POS); }
+    public void closeGateNow() { gate.setPosition(GATE_CLOSED_POS); }
 
     public void update() {
         // 1. Only send 0.0 power once when stopping
@@ -92,7 +111,40 @@ public class pollenshooterclass {
         }
     }
 
-    // Uses cachedVelocity instead of triggering a second hardware read
+    public Command spinUp() {
+        return instant(() -> spinUpNow());
+    }
+
+    public Command stopFlywheel() {
+        return instant(() -> stopNow());
+    }
+
+    public Command openGate() {
+        return instant(() -> openGateNow());
+    }
+
+    public Command closeGate() {
+        return instant(() -> closeGateNow());
+    }
+
+    public Command stopShooter() {
+        return sequential(closeGate(), stopFlywheel());
+    }
+
+    public Command waitForSpeed() {
+        return Command.build()
+                .setStart(() -> timeoutTimer.reset())
+                .setDone(() -> isAtSpeed() || timeoutTimer.seconds() > SPINUP_TIMEOUT_S);
+    }
+
+    public Command shoot() {
+        return sequential(
+                spinUp(),
+                waitForSpeed(),
+                openGate()
+        );
+    }
+
     public boolean isAtSpeed() {
         return targetVelocity > 0 && Math.abs(targetVelocity - cachedVelocity) < READY_TOL;
     }

@@ -29,7 +29,6 @@ public class teleopLUTs extends OpMode {
 
     private Follower follower;
     private turretodo turret;
-    private Servo pollengate;
     private Pose startPose;
     private ElapsedTime loopTimer = new ElapsedTime();
 
@@ -38,19 +37,15 @@ public class teleopLUTs extends OpMode {
     private transferclass transfer;
     private nectarshooterclass nectarShooter;
     private boolean gateOpen = false;
-
     private static final double START_HEADING_DEG = -90;
 
     private static final double HIVE1_X = 83, HIVE1_Y = 90; // tracked when y is above the split
-    private static final double HIVE2_X = 83, HIVE2_Y = 51; // tracked when y is below the split
+    private static final double HIVE2_X = 77, HIVE2_Y = 51; // tracked when y is below the split
     private static final double SPLIT_Y = 72;
     private static final double SWITCH_BAND = 2; // switch to hive 2 below 70, back to hive 1 above 74
     private boolean hive1 = true;
-
-    // Turret mode (gamepad2 B toggles tracking)
     private boolean tracking = true;
     private double holdAngle = 90;
-
     private static final double INTAKE_ACTIVE_POS = 0.78;
     private static final double INTAKE_HOLD_POS = 0.4;
     private Servo flowerservo;
@@ -68,12 +63,10 @@ public class teleopLUTs extends OpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
-        // Set up MultipleTelemetry FIRST so subsystem classes can use it
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         telemetry.setMsTransmissionInterval(100);
 
-        // Always start at (83, 130, -90 deg) regardless of Auto
-        startPose = new Pose(83, 130, Math.toRadians(START_HEADING_DEG));
+        startPose = new Pose(16, 92, 0);
 
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
@@ -83,9 +76,6 @@ public class teleopLUTs extends OpMode {
         turret = new turretodo(hardwareMap);
         hive1 = startPose.y() > SPLIT_Y;
         selectHive(startPose.y());
-
-        pollengate = hardwareMap.get(Servo.class, "gate");
-        pollengate.setPosition(1.0);
 
         intake = new intakeclass(hardwareMap, telemetry);
         transfer = new transferclass(hardwareMap, telemetry);
@@ -170,12 +160,16 @@ public class teleopLUTs extends OpMode {
                 gateOpen = true;
             }
         } else {
-            pollenShooter.stop();
+            pollenShooter.stopNow();
             nectarShooter.stop();
             gateOpen = false;
         }
 
-        pollengate.setPosition(gateOpen ? 0.3 : 0.06);
+        if (gateOpen) {
+            pollenShooter.openGateNow();
+        }else{
+            pollenShooter.closeGateNow();
+        }
 
         // ----- Turrets -----
         if (gamepad2.bWasPressed()) tracking = !tracking;

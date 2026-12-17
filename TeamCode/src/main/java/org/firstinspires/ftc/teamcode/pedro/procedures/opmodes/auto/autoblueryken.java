@@ -1,12 +1,7 @@
-package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto;
-
-import static com.pedropathing.api.Paths.*;
-import com.pedropathing.api.Paths;
+/*package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.Scheduler.schedule;
@@ -22,7 +17,6 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.PoseStorage;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.flowerintakecommand;
-import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.shootandgatecommandnewpidf;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
 
 @Autonomous(name = "blue auto ryken", group = "Autonomous")
@@ -141,4 +135,4 @@ public class autoblueryken extends LinearOpMode {
             telemetry.update();
         }
     }
-}
+}*/
