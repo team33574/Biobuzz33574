@@ -39,8 +39,8 @@ public class teleopLUTs extends OpMode {
     private boolean gateOpen = false;
     private static final double START_HEADING_DEG = -90;
 
-    private static final double HIVE1_X = 83, HIVE1_Y = 90; // tracked when y is above the split
-    private static final double HIVE2_X = 77, HIVE2_Y = 51; // tracked when y is below the split
+    private static final double HIVE1_X = 83, HIVE1_Y = 87; // tracked when y is above the split
+    private static final double HIVE2_X = 83, HIVE2_Y = 50; // tracked when y is below the split
     private static final double SPLIT_Y = 72;
     private static final double SWITCH_BAND = 2; // switch to hive 2 below 70, back to hive 1 above 74
     private boolean hive1 = true;
@@ -49,6 +49,7 @@ public class teleopLUTs extends OpMode {
     private static final double INTAKE_ACTIVE_POS = 0.78;
     private static final double INTAKE_HOLD_POS = 0.4;
     private Servo flowerservo;
+    private transferalert transferAlert;
 
     private void selectHive(double robotY) {
         if (hive1 && robotY < SPLIT_Y - SWITCH_BAND) hive1 = false;
@@ -79,6 +80,8 @@ public class teleopLUTs extends OpMode {
 
         intake = new intakeclass(hardwareMap, telemetry);
         transfer = new transferclass(hardwareMap, telemetry);
+        transferAlert = new transferalert(intake);
+
         pollenShooter = new pollenshooterclass(hardwareMap);
         nectarShooter = new nectarshooterclass(hardwareMap);
         shooterLUTs.init();
@@ -113,6 +116,7 @@ public class teleopLUTs extends OpMode {
         nectarShooter.update();
         intake.update();
         transfer.update();
+        transferAlert.update(gamepad1);
 
         double forward = -gamepad1.left_stick_y;
         double lateral = -gamepad1.left_stick_x;
@@ -202,6 +206,7 @@ public class teleopLUTs extends OpMode {
         telemetry.addData("Nectar Vel", "%.0f / %.0f %s",
                 nectarShooter.getVelocity(), targetNectarVel, nectarShooter.isAtSpeed() ? "[READY]" : "");
         telemetry.addData("Nectar LUT Target", shooterLUTs.getNectarVelocity(distToHive));
+        telemetry.addData("Transfer error", "%.0f", transferAlert.getError());
 
         telemetry.update();
     }

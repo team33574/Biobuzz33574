@@ -23,6 +23,7 @@ public class pollenshooterclass {
     public static double kF = 0.00044365;
     public static double HIGH_GOAL_VELOCITY = 1390;
     public static double READY_TOL = 25;
+    public double getVoltage() { return cachedVoltage; }
 
     // ---------- Gate ----------
     public static double GATE_OPEN_POS = 0.3;
@@ -98,7 +99,8 @@ public class pollenshooterclass {
             voltageTimer.reset();
         }
 
-        double power = Range.clip((p + i + d + f) * (12.0 / cachedVoltage), -1.0, 1.0);
+        double u = Range.clip(p + i + d + f, -1.0, 1.0);
+        double power = Range.clip(u * (12.0 / cachedVoltage), -1.0, 1.0);
         setMotorPower(power);
         lastError = error;
     }

@@ -18,14 +18,17 @@ public class shooterLUTs {
         nectarLUT.add(66, 1600);
         nectarLUT.createLUT();
 
-        pollenLUT.add(19.9, 1329);
-        pollenLUT.add(26, 1346.2);
-        pollenLUT.add(30.2, 1370);
-        pollenLUT.add(34.4, 1392.8);
-        pollenLUT.add(38.2, 1445);
-        pollenLUT.add(42.3, 1484);
-        pollenLUT.add(47.2, 1491.5);
-        pollenLUT.add(51.9, 1600);
+        pollenLUT.add(22.1, 1304);
+        pollenLUT.add(26, 1328);
+        pollenLUT.add(30.2, 1332);
+        pollenLUT.add(35, 1372.5);
+        pollenLUT.add(38.8, 1380);
+        pollenLUT.add(42.4, 1389);
+        pollenLUT.add(46.8, 1400);
+        pollenLUT.add(50.4, 1444);
+        pollenLUT.add(54.1, 1480);
+        pollenLUT.add(59.5, 1520);
+
         pollenLUT.createLUT();
 
         initialized = true;

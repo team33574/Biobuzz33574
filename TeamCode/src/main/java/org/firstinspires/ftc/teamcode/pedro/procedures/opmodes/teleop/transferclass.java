@@ -126,3 +126,4 @@ public class transferclass {
     public double getCurrentAmps() { return motor.getCurrent(CurrentUnit.AMPS); }
     public double getPower() { return Double.isNaN(lastPower) ? 0.0 : lastPower; }
 }
+
