@@ -3,9 +3,9 @@ package org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.leahauto;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters.shooterLUTs;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommand
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.auto.pedrocommands.flowerintakecommand;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.intakeclass;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters.pollenshooterclass;
+import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.shooters.shooterLUTs;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.teleop.transferclass;
 import org.firstinspires.ftc.teamcode.pedro.procedures.opmodes.turrettesting.turretodo;
 
@@ -79,7 +80,6 @@ public class twotipsafetyauto extends LinearOpMode {
     private Command customShoot(double customVel) {
         return sequential(
                 instant(() -> {
-                    double d = distToHive();
                     pollenshooter.setTargetVelocity(customVel);
                 }),
                 pollenshooter.waitForSpeed(),
@@ -96,47 +96,87 @@ public class twotipsafetyauto extends LinearOpMode {
         return instant(() -> turret.setAngle(deg));
     }
 
+    private static final double STALL_MS = 300;      // how long the robot must be stuck before we leave
+    private static final double STALL_SPEED = 1.5;   // slower than this counts as stuck
+    private static final double MOVING_SPEED = 4;    // inches/sec: the robot must have gone faster than this at some point first
+
+    private double sLastX, sLastY, sLastT, sStuckSince = -1, sSpeed = 0;
+    private boolean sHasMoved = false;
+
+    private double nowSec() { return System.nanoTime() / 1e9; }
+
+    private Command stalled() {
+        return Command.build()
+                .setStart(() -> {
+                    sLastX = follower.pose().x();
+                    sLastY = follower.pose().y();
+                    sLastT = nowSec();
+                    sHasMoved = false;
+                    sStuckSince = -1;
+                })
+                .setDone(() -> {
+                    double t = nowSec();
+                    double dt = t - sLastT;
+                    if (dt >= 0.05) { // measure speed over at least 50 ms so pose noise doesn't fool it
+                        double x = follower.pose().x();
+                        double y = follower.pose().y();
+                        sSpeed = Math.hypot(x - sLastX, y - sLastY) / dt;
+                        sLastX = x;
+                        sLastY = y;
+                        sLastT = t;
+
+                        if (sSpeed > MOVING_SPEED) sHasMoved = true;
+                        if (sHasMoved && sSpeed < STALL_SPEED) {
+                            if (sStuckSince < 0) sStuckSince = t;
+                        } else {
+                            sStuckSince = -1;
+                        }
+                    }
+                    return sStuckSince >= 0 && (t - sStuckSince) * 1000.0 >= STALL_MS;
+                });
+    }
+
+    private Command leaveIfStuck(Command followCommand) {
+        return race(followCommand, stalled());
+    }
+
     public Command autoRoutine() {
         return sequential(
                 follow(follower, autoposes.shoot1()),
-                    turretAngle(0),
-                    shootLUT(),
-                    //customShoot(1376),
+                turretAngle(0),
+                customShoot(1356),
                 follow(follower, autoposes.intakepos1()),
-                    intakeOn(),
-                    transferOn(),
-                follow(follower, autoposes.intake1()),
-                    waitMs(500),
-                    follow(follower, autoposes.shoot2()),
-                    turretAngle(0),
-                    shootLUT(),
-                //customShoot(1368),
+                intakeOn(),
+                transferOn(),
+                leaveIfStuck(follow(follower, autoposes.intake1())),
+                waitMs(500),
+                follow(follower, autoposes.shoot2()),
+                turretAngle(0),
+                customShoot(1350),
                 follow(follower, autoposes.flowerpos1()),
-                    flowerintake.lowerRamp(),
-                    intakeOn(),
-                    transferOn(),
-                    waitMs(100),
-                follow(follower, autoposes.flower2()),
-                    waitMs(1200),
+                flowerintake.lowerRamp(),
+                intakeOn(),
+                transferOn(),
+                waitMs(100),
+                leaveIfStuck(follow(follower, autoposes.flower2())),
+                waitMs(1050),
                 follow(follower, autoposes.shoot3()),
-                    flowerintake.raiseRamp(),
-                    turretAngle(0),
-                    shootLUT(),
-                //customShoot(1381),
+                flowerintake.raiseRamp(),
+                turretAngle(0),
+                customShoot(1345),
                 follow(follower, autoposes.flowerpos2()),
-                    flowerintake.lowerRamp(),
-                    intakeOn(),
-                    transferOn(),
-                    waitMs(100),
-                    follow(follower, autoposes.flower2_2()),
-                    waitMs(1200),
-                    follow(follower, autoposes.shoot4()),
-                    turretAngle(0),
-                    shootLUT(),
-                //customShoot(1380),
+                flowerintake.lowerRamp(),
+                intakeOn(),
+                transferOn(),
+                waitMs(100),
+                leaveIfStuck(follow(follower, autoposes.flower2_2())),
+                waitMs(1050),
+                follow(follower, autoposes.shoot4()),
+                turretAngle(0),
+                customShoot(1356),
                 follow(follower, autoposes.park()),
-                    flowerintake.raiseRamp(),
-                    turretAngle(90)
+                flowerintake.raiseRamp(),
+                turretAngle(90)
         );
     }
 
@@ -174,6 +214,7 @@ public class twotipsafetyauto extends LinearOpMode {
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("heading", follower.pose().heading());
             telemetry.addData("pollen vel", "%.0f", pollenshooter.getVelocity());
+            telemetry.addData("speed (in/s)", "%.1f", sSpeed);
 
             if (follower.currentPath() != null) {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());

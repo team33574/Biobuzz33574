@@ -116,7 +116,7 @@ public class teleopLUTs extends OpMode {
         nectarShooter.update();
         intake.update();
         transfer.update();
-        transferAlert.update(gamepad1);
+        //transferAlert.update(gamepad1);
 
         double forward = -gamepad1.left_stick_y;
         double lateral = -gamepad1.left_stick_x;
